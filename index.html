@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#f4f3ef" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#131416" media="(prefers-color-scheme: dark)" />
+  <title>Research Notes · AI & Early Adolescence</title>
+  <style>
+    :root {
+      --bg: #f4f3ef;
+      --surface: #ffffff;
+      --field: #fafaf8;
+      --subtle: #efede7;
+      --border: #e5e2da;
+      --fg: #1c1917;
+      --muted: #78716c;
+      --accent: #2f5e4e;
+      --accent-soft: rgba(47, 94, 78, 0.09);
+      --link: #2563eb;
+      --done: #15803d;
+      --shadow: 0 1px 3px rgba(28, 25, 23, 0.04), 0 8px 24px rgba(28, 25, 23, 0.03);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #131416;
+        --surface: #1b1d20;
+        --field: #16181b;
+        --subtle: #24272c;
+        --border: #2e3238;
+        --fg: #e7e5e4;
+        --muted: #a8a29e;
+        --accent: #52a388;
+        --accent-soft: rgba(82, 163, 136, 0.14);
+        --link: #60a5fa;
+        --done: #4ade80;
+        --shadow: none;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", sans-serif;
+      font-size: 14px;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Minimal Top Bar */
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      height: 50px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      padding: 0 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; }
+    .segmented {
+      display: inline-flex; padding: 3px; border-radius: 9px;
+      background: var(--subtle); border: 1px solid var(--border);
+    }
+    .nav-btn {
+      border: none; background: transparent; color: var(--muted);
+      padding: 4px 12px; border-radius: 6px; font-size: 12px; font-weight: 500; cursor: pointer;
+    }
+    .nav-btn.active {
+      background: var(--surface); color: var(--fg); font-weight: 600;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+    }
+    .topbar-right { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--muted); }
+    .save-dot {
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .save-dot::before {
+      content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--done);
+    }
+    .icon-btn {
+      border: 1px solid var(--border); background: var(--surface); color: var(--fg);
+      padding: 5px 10px; border-radius: 7px; font-size: 12px; cursor: pointer;
+    }
+    .icon-btn:hover { background: var(--subtle); }
+
+    /* Workspace Grid */
+    .workspace {
+      display: grid;
+      grid-template-columns: 268px 1fr;
+      min-height: calc(100vh - 50px);
+    }
+    .workspace.sidebar-hidden { grid-template-columns: 1fr; }
+    .workspace.sidebar-hidden .sidebar { display: none; }
+
+    /* Calm Collapsible Sidebar */
+    .sidebar {
+      border-right: 1px solid var(--border);
+      padding: 20px 14px;
+      overflow-y: auto;
+      max-height: calc(100vh - 50px);
+      position: sticky; top: 50px;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+    .sidebar-header { padding: 0 8px; }
+    .sidebar-title { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+    .progress-track {
+      height: 4px; border-radius: 999px; background: var(--subtle); overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%; background: var(--accent); border-radius: 999px; transition: width 0.25s ease;
+    }
+    .progress-caption { font-size: 11px; color: var(--muted); margin-top: 5px; }
+
+    .week-group { margin-bottom: 4px; }
+    .week-toggle {
+      width: 100%; background: transparent; border: none; color: var(--muted);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 6px 8px; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .week-toggle:hover { background: var(--subtle); color: var(--fg); }
+    .week-items { margin-top: 4px; padding-left: 2px; }
+    .week-items.collapsed { display: none; }
+
+    .paper-nav-item {
+      display: flex; align-items: flex-start; gap: 8px;
+      padding: 7px 10px; border-radius: 8px; cursor: pointer;
+      color: var(--fg); font-size: 12.5px; line-height: 1.45;
+      margin-bottom: 2px; border-left: 2px solid transparent;
+    }
+    .paper-nav-item:hover { background: var(--subtle); }
+    .paper-nav-item.active {
+      background: var(--accent-soft);
+      border-left-color: var(--accent);
+      font-weight: 500;
+    }
+    .paper-title-clamp {
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .dot {
+      width: 7px; height: 7px; border-radius: 50%; margin-top: 6px; flex-shrink: 0;
+      border: 1.5px solid var(--muted);
+    }
+    .dot.done { background: var(--done); border-color: var(--done); }
+    .dot.reading { background: var(--accent); border-color: var(--accent); }
+
+    .add-link {
+      width: 100%; text-align: left;
+      background: transparent; border: 1px dashed var(--border); border-radius: 8px;
+      padding: 7px 10px; color: var(--muted); font-size: 12px; cursor: pointer;
+    }
+    .add-link:hover { color: var(--fg); border-color: var(--muted); }
+
+    /* Editorial Paper Sheet */
+    .main-canvas {
+      padding: 28px 24px 72px;
+      display: flex; justify-content: center; align-items: flex-start;
+    }
+    .paper-sheet {
+      width: 100%; max-width: 720px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      padding: 32px 38px 28px;
+    }
+
+    .paper-kicker {
+      font-size: 12px; color: var(--muted); margin-bottom: 10px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .paper-title {
+      font-size: 21px; font-weight: 650; line-height: 1.35; margin: 0 0 6px; letter-spacing: -0.015em;
+    }
+    .paper-authors { font-size: 13px; color: var(--muted); margin-bottom: 18px; }
+
+    .why-callout {
+      border-left: 3px solid var(--accent);
+      background: var(--field);
+      border-radius: 0 10px 10px 0;
+      padding: 12px 16px;
+      margin-bottom: 26px;
+      font-size: 13px;
+    }
+    .scholar-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      margin-top: 8px; padding: 3px 10px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--link); text-decoration: none; font-size: 12px; font-weight: 500;
+    }
+    .scholar-pill:hover { background: var(--subtle); }
+
+    .status-toggle {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 11px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--field); color: var(--fg); font-size: 12px; cursor: pointer;
+    }
+    .status-toggle:hover { background: var(--subtle); }
+    .status-toggle.done {
+      border-color: var(--done); color: var(--done); background: rgba(21, 128, 61, 0.08); font-weight: 500;
+    }
+
+    /* Notebook Fields (No Form Clutter, Auto-growing) */
+    .note-block { margin-bottom: 20px; }
+    .note-label {
+      display: flex; align-items: baseline; justify-content: space-between;
+      font-size: 13px; font-weight: 600; margin-bottom: 6px;
+    }
+    .note-sub { font-size: 11.5px; font-weight: 400; color: var(--muted); }
+    textarea, input[type="text"], select {
+      width: 100%;
+      background: var(--field);
+      color: var(--fg);
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-family: inherit;
+      font-size: 14px;
+      line-height: 1.65;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    textarea {
+      resize: none; overflow: hidden; min-height: 76px;
+    }
+    textarea:hover, input[type="text"]:hover { border-color: var(--border); }
+    textarea:focus, input[type="text"]:focus {
+      outline: none;
+      background: var(--surface);
+      border-color: var(--accent);
+    }
+    input[type="text"], select { border-color: var(--border); }
+
+    .pager {
+      margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; font-size: 12px;
+    }
+    .pager-btn {
+      border: none; background: transparent; color: var(--muted); cursor: pointer;
+      padding: 6px 8px; border-radius: 7px; font-size: 12.5px;
+    }
+    .pager-btn:hover:not(:disabled) { background: var(--subtle); color: var(--fg); }
+    .pager-btn:disabled { opacity: 0.35; cursor: default; }
+
+    /* View 2: Summary */
+    .summary-wrap { max-width: 740px; margin: 0 auto; padding: 32px 24px 80px; }
+    .section-title { font-size: 19px; font-weight: 650; margin: 0 0 4px; }
+    .section-sub { font-size: 13px; color: var(--muted); margin: 0 0 22px; }
+
+    details.calm-accordion {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow);
+    }
+    details.calm-accordion summary {
+      cursor: pointer; font-weight: 600; font-size: 13.5px; list-style: none;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    details.calm-accordion summary::after { content: "展开"; font-size: 12px; color: var(--muted); font-weight: 400; }
+    details.calm-accordion[open] summary::after { content: "收起"; }
+    .accordion-body { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 13px; }
+
+    .summary-item { padding: 12px 0; border-bottom: 1px solid var(--border); cursor: pointer; }
+    .summary-item:last-child { border-bottom: none; }
+    .summary-item:hover .summary-title { color: var(--accent); }
+    .summary-title { font-weight: 600; font-size: 13.5px; margin-bottom: 4px; }
+    .summary-text { font-size: 12.5px; color: var(--muted); white-space: pre-line; }
+
+    .hidden { display: none !important; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+      display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 20px; width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 10px;
+    }
+
+    .drawer-backdrop { display: none; }
+
+    @media (max-width: 820px) {
+      .topbar { padding: 0 12px; gap: 8px; }
+      .topbar-left { gap: 8px; }
+      .nav-btn { padding: 4px 10px; }
+      .workspace { grid-template-columns: 1fr; }
+      .sidebar {
+        position: fixed; top: 50px; left: 0; bottom: 0;
+        width: 84vw; max-width: 310px; max-height: none;
+        background: var(--bg); z-index: 40;
+        transform: translateX(-105%);
+        transition: transform 0.22s ease;
+        box-shadow: 4px 0 24px rgba(0,0,0,0.14);
+        padding-bottom: calc(24px + env(safe-area-inset-bottom));
+      }
+      .workspace.mobile-drawer-open .sidebar { transform: translateX(0); }
+      .drawer-backdrop {
+        position: fixed; inset: 50px 0 0 0;
+        background: rgba(0,0,0,0.38); z-index: 30;
+      }
+      .workspace.mobile-drawer-open .drawer-backdrop { display: block; }
+      .workspace.sidebar-hidden .sidebar { display: flex; }
+
+      .main-canvas { padding: 14px 12px calc(48px + env(safe-area-inset-bottom)); }
+      .paper-sheet { padding: 20px 18px; border-radius: 14px; }
+      .paper-title { font-size: 18px; }
+      .week-toggle, .paper-nav-item, .pager-btn { min-height: 40px; }
+      .scholar-pill { padding: 5px 12px; }
+      textarea, input[type="text"], select { font-size: 16px; }
+      .summary-wrap { padding: 20px 14px calc(56px + env(safe-area-inset-bottom)); }
+    }
+    @media (max-width: 480px) {
+      .save-text { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="icon-btn" onclick="toggleSidebar()">目录</button>
+      <div class="segmented">
+        <button class="nav-btn active" data-tab="read" onclick="switchTab('read')">读文献</button>
+        <button class="nav-btn" data-tab="summary" onclick="switchTab('summary')">笔记汇总与速查</button>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span id="saveState" class="save-dot"><span class="save-text">已保存</span></span>
+      <button class="icon-btn" onclick="exportMarkdown()">导出 .md</button>
+    </div>
+  </header>
+
+  <div id="view-read" class="workspace">
+    <div class="drawer-backdrop" onclick="closeMobileDrawer()"></div>
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-title">早青春期 AI 研究清单</div>
+        <div class="progress-track"><div id="progressBar" class="progress-fill" style="width:0%"></div></div>
+        <div id="progressText" class="progress-caption">0 / 12 篇已读</div>
+      </div>
+      <div id="sidebarList"></div>
+      <button class="add-link" onclick="openAddModal()">+ 添加一篇文献</button>
+    </aside>
+
+    <main class="main-canvas">
+      <article class="paper-sheet" id="readingEditor"></article>
+    </main>
+  </div>
+
+  <div id="view-summary" class="summary-wrap hidden">
+    <h1 class="section-title">阶段汇总与参考速查</h1>
+    <p class="section-sub">平时专注在「读文献」页即可；需要全局梳理思路或对照华盛顿州法案时再展开下面面板。</p>
+
+    <details class="calm-accordion" open>
+      <summary>一、我的核心问题思考（人类价值 · 交互原则 · 行为边界）</summary>
+      <div class="accordion-body">
+        <textarea id="bigThoughts" rows="5" oninput="autoGrow(this); saveBigPicture()" placeholder="不用写得很学术，随时记录直观想法：&#10;• 人类价值：10–14 岁最不能妥协的底线是什么？&#10;• 交互原则：AI 如何和初中生说话才真诚且不说教？&#10;• 行为边界：13 岁前后的隐私与介入界限怎么划？"></textarea>
+      </div>
+    </details>
+
+    <details class="calm-accordion">
+      <summary>二、华盛顿州法规背景速查（HB 2225 &amp; 13 岁边界）</summary>
+      <div class="accordion-body" style="display:flex; flex-direction:column; gap:10px;">
+        <div><strong>1. WA HB 2225（2027-01-01 生效）：</strong>开场及未成年人每小时须提醒“我是 AI 不是人”；禁止模拟恋爱、禁止用户离开时假装孤单/内疚挽留、禁止鼓励疏远亲友；须识别自伤与饮食障碍并引导至危机热线（如 988）。</div>
+        <div><strong>2. 13 岁法律断崖：</strong>13 岁前受联邦 <strong>COPPA</strong> 保护；13 岁起 COPPA 撤出，华盛顿州 <strong>RCW 71.34.530</strong> 赋予 13+ 青少年独立寻求门诊心理治疗并对父母保密的权利——但 HB 2225 仍将 18 岁以下统称为受限制的未成年人。</div>
+        <div><strong>3. 华盛顿州危机资源：</strong><code>988</code>（24小时热线） · <code>Teen Link</code>（WA 同伴热线 <code>1-866-833-6546</code>，晚 6–10 点）。</div>
+      </div>
+    </details>
+
+    <details class="calm-accordion">
+      <summary>三、已记录的文献笔记一览（点击跳转）</summary>
+      <div class="accordion-body" id="summaryList"></div>
+    </details>
+
+    <details class="calm-accordion">
+      <summary>四、备份与数据管理</summary>
+      <div class="accordion-body" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+        <button class="icon-btn" onclick="exportMarkdown()">导出全部笔记 (.md)</button>
+        <button class="icon-btn" onclick="exportJSON()">备份 JSON</button>
+        <label class="icon-btn">
+          从 JSON 恢复
+          <input type="file" accept=".json" onchange="importJSON(event)" class="hidden" />
+        </label>
+      </div>
+    </details>
+  </div>
+
+  <div id="addModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <strong>添加一篇文献</strong>
+        <button class="icon-btn" onclick="closeAddModal()">关闭</button>
+      </div>
+      <input id="newTitle" type="text" placeholder="论文标题" />
+      <input id="newAuthors" type="text" placeholder="作者与年份（如：Smith et al., 2026）" />
+      <select id="newWeek">
+        <option value="W1">Week 1 · 现状与法规底座</option>
+        <option value="W2">Week 2 · HCI 与青少年互动</option>
+        <option value="W3">Week 3 · 心理学与依恋机制</option>
+        <option value="W4">Week 4 · 设计原则与研究方法</option>
+      </select>
+      <textarea id="newWhy" rows="2" placeholder="为什么想读这篇？（可选）"></textarea>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button class="icon-btn" onclick="closeAddModal()">取消</button>
+        <button class="icon-btn" style="background:var(--accent); color:#fff; border-color:var(--accent);" onclick="addCustomPaper()">添加</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'wa_early_adolescent_ai_research_v1';
+    const WEEK_TITLES = {
+      W1: 'Week 1 · 现状与政策',
+      W2: 'Week 2 · HCI 文献',
+      W3: 'Week 3 · 心理与依恋',
+      W4: 'Week 4 · 设计与方法'
+    };
+
+    const DEFAULT_PAPERS = [
+      { id: 'p1', week: 'W1', title: 'Health Advisory on Artificial Intelligence and Adolescent Well-Being', authors: 'American Psychological Association (APA), 2025/2026', links: [{ label: 'APA 官方网页 ↗', url: 'https://www.apa.org/topics/artificial-intelligence-machine-learning/health-advisory-ai-adolescent-well-being' }, { label: '直接打开 PDF ↗', url: 'https://www.apa.org/topics/artificial-intelligence-machine-learning/health-advisory-ai-adolescent-well-being.pdf' }], whyRead: '了解权威心理学界对青少年大脑发育（奖赏敏感 vs 自控晚熟）与 AI 陪伴风险的基本定调。', status: 'unread', findings: '', connections: '', scratchpad: '' },
+      { id: 'p2', week: 'W1', title: 'Talk, Trust, and Trade-Offs: How and Why Teens Use AI Companions', authors: 'Robb & Mann · Common Sense Media, 2025', links: [{ label: 'Common Sense 页面 ↗', url: 'https://www.commonsensemedia.org/research/talk-trust-and-trade-offs-how-and-why-teens-use-ai-companions' }, { label: '直接打开 PDF ↗', url: 'https://www.commonsensemedia.org/sites/default/files/research/report/talk-trust-and-trade-offs_2025_web.pdf' }], whyRead: '看美国青少年真实使用比例（约 72% 尝试过，约 1/3 用于情感/社交）和最常见的不适体验。', status: 'unread', findings: '', connections: '', scratchpad: '' },
+      { id: 'p3', week: 'W1', title: 'WA House Bill 2225 (AI Companion Chatbots Act) & RCW 71.34', authors: 'Washington State Legislature, 2026 (2027-01-01 生效)', links: [{ label: 'WA 议会法案主页 ↗', url: 'https://app.leg.wa.gov/billinfo/summary.aspx?bill=2225&year=2026' }, { label: '法案全文 PDF ↗', url: 'https://lawfilesleg.wa.gov/biennium/2025-26/Pdf/Bills/House%20Bills/2225-S.E.pdf' }], whyRead: '掌握选题的本地法律锚点：每小时非人提醒、禁止挽留/浪漫角色扮演，以及 13 岁隐私断点。', status: 'unread', findings: '', connections: '', scratchpad: '' },
+      { id: 'p4', week: 'W2', title: 'Understanding Teen Overreliance on AI Companion Chatbots Through Self-Reported Reddit Narratives', authors: 'Namvarpour et al. · CHI 2026', links: [{ label: 'arXiv 摘要页 ↗', url: 'https://arxiv.org/abs/2507.15783' }, { label: '直接打开 PDF ↗', url: 'https://arxiv.org/pdf/2507.15783' }, { label: 'ACM DOI ↗', url: 'https://doi.org/10.1145/3772318.3790597' }], whyRead: '学习如何在不直接接触未成年人的情况下，通过分析公开讨论帖做一篇高质量 CHI 论文。', status: 'unread', findings: '', connections: '', scratchpad: '' },
+      { id: 'p5', week: 'W2', title: 'Exploring AI Companions Together: A Structured Family Co-Investigation of Character.AI', authors: 'Gupta et al. · IDC 2026', links: [{ label: 'ACM DL 原文 ↗', url: 'https://dl.acm.org/doi/10.1145/3773077.3806139' }], whyRead: '看看家长和孩子共同面对 AI 陪伴时，各自最在意什么边界。', status: 'unread', findings: '', connections: '', scratchpad: '' },
+      { id: 'p6', week: 'W2', title: '"Hey Google is it OK if I eat you?": Initial Explorations in Child-Agent Interaction', authors: 'Stefania Druga et al. · IDC 2017', links: [{ label: 'ACM DOI 原文 ↗', url: 'https://doi.org/10.1145/3078072.3084330' }], whyRead: '理解儿童与早青春期群体是怎么脑补“AI 到底懂不懂我、有没有感情”的经典文献。', status: 'unread', findings: '', connections: '', scratchpad: '' },
+      { id: 'p7', week: 'W3', title: 'AI companions and adolescent social relationships: Benefits, risks, and bidirectional influences', authors: 'Sun, Wang, & McDaniel · Child Development Perspectives, 2026', links: [{ label: 'PMC 免费全文 ↗', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12928748/' }, { label: '期刊 DOI ↗', url: 'https://doi.org/10.1093/cdpers/aadaf009' }], whyRead: '搞懂最核心的两个对立假说：AI 是帮社恐孩子练习社交（补偿），还是挤占了真人交往（替代）？', status: 'unread', findings: '', connections: '', scratchpad: '' },
+      { id: 'p8', week: 'W3', title: 'AI Companions as Hyper Attachment and Caregiving Targets', authors: 'Julian De Freitas · 2026', links: [{ label: 'arXiv 摘要页 ↗', url: 'https://arxiv.org/abs/2606.20589' }, { label: '直接打开 PDF ↗', url: 'https://arxiv.org/pdf/2606.20589' }], whyRead: '解释为什么能记住你名字、秒回的 AI 会让人产生比追星更深的真实依恋。', status: 'unread', findings: '', connections: '', scratchpad: '' },
+      { id: 'p9', week: 'W3', title: 'On Seeing Human: A Three-Factor Theory of Anthropomorphism', authors: 'Epley, Waytz, & Cacioppo · Psychological Review, 2007', links: [{ label: 'APA DOI 原文 ↗', url: 'https://doi.org/10.1037/0033-295X.114.4.864' }], whyRead: '经典打底理论：为什么人在孤独或缺乏连接时特别容易把机器当成有温度的对象。', status: 'unread', findings: '', connections: '', scratchpad: '' },
+      { id: 'p10', week: 'W4', title: 'Participatory Research Principles in Human-Centered Design: Engaging Teens in the Co-Design of a Social Robot', authors: 'Elin A. Björling & Emma J. Rose · MTI, 2019', links: [{ label: 'MDPI 开放全文 ↗', url: 'https://www.mdpi.com/2414-4088/3/1/8' }, { label: 'NSF 存档 ↗', url: 'https://par.nsf.gov/biblio/10112431' }], whyRead: '学习如何以安全、尊重青少年的方式开展共创设计（Co-Design）。', status: 'unread', findings: '', connections: '', scratchpad: '' },
+      { id: 'p11', week: 'W4', title: 'Sycophantic AI makes human interaction feel more effortful and less satisfying over time', authors: 'Ibrahim, Cheng, Yang et al. · 2026 (附 CHI 26 心理健康影响篇)', links: [{ label: '迎合与人际影响 (arXiv) ↗', url: 'https://arxiv.org/abs/2605.07912' }, { label: 'CHI 26 心理健康篇 (arXiv) ↗', url: 'https://arxiv.org/abs/2509.22505' }], whyRead: '用实证研究看清“无条件顺从（迎合）”为什么会削弱用户对真实人类社交的耐心与满意度。', status: 'unread', findings: '', connections: '', scratchpad: '' },
+      { id: 'p12', week: 'W4', title: 'PRISMA Extension for Scoping Reviews (PRISMA-ScR): Checklist and Explanation', authors: 'Tricco et al. · Annals of Internal Medicine, 2018', links: [{ label: '期刊全文 (Open Access) ↗', url: 'https://www.acpjournals.org/doi/10.7326/M18-0850' }], whyRead: '当你想把这些读书笔记整理成第一篇可投稿的综述文章时，用它来规范写作步骤。', status: 'unread', findings: '', connections: '', scratchpad: '' }
+    ];
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.papers)) {
+            parsed.papers = parsed.papers.map(p => {
+              const def = DEFAULT_PAPERS.find(d => d.id === p.id);
+              const mergedConn = p.connections !== undefined ? p.connections :
+                [p.values, p.principles, p.boundaries, p.waRelevance].filter(Boolean).join('\n');
+              const mergedScratch = p.scratchpad !== undefined && p.gap ? `${p.gap}\n${p.scratchpad}` : (p.scratchpad || p.gap || '');
+              return {
+                ...def,
+                ...p,
+                title: def?.title || p.title,
+                authors: def?.authors || p.authors,
+                whyRead: def?.whyRead || p.whyRead,
+                links: def?.links || p.links || [{ label: 'Google Scholar 搜全文 ↗', url: 'https://scholar.google.com/scholar?q=' + encodeURIComponent(p.title) }],
+                connections: mergedConn,
+                scratchpad: mergedScratch
+              };
+            });
+            if (!parsed.bigThoughts) {
+              const c = parsed.canvas || {};
+              parsed.bigThoughts = [c.values, c.principles, c.boundaries, c.outline].filter(Boolean).join('\n\n');
+            }
+            return parsed;
+          }
+        }
+      } catch (e) {}
+      return { papers: JSON.parse(JSON.stringify(DEFAULT_PAPERS)), bigThoughts: '' };
+    }
+
+    let state = loadState();
+    let selectedId = state.papers[0]?.id || null;
+    let openWeeks = { W1: true, W2: false, W3: false, W4: false };
+
+    function persist(label = '已保存') {
+      const saveTextEl = document.querySelector('#saveState .save-text');
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        if (saveTextEl) saveTextEl.textContent = label;
+      } catch (e) {
+        if (saveTextEl) saveTextEl.textContent = '请导出备份';
+      }
+      updateProgress();
+    }
+
+    function updateProgress() {
+      const done = state.papers.filter(p => p.status === 'synthesized').length;
+      const total = state.papers.length || 1;
+      document.getElementById('progressText').textContent = `${done} / ${state.papers.length} 篇已读`;
+      document.getElementById('progressBar').style.width = Math.round((done / total) * 100) + '%';
+    }
+
+    function isMobileViewport() {
+      return window.matchMedia('(max-width: 820px)').matches;
+    }
+
+    function toggleSidebar() {
+      const viewRead = document.getElementById('view-read');
+      if (viewRead.classList.contains('hidden')) switchTab('read');
+      if (isMobileViewport()) {
+        viewRead.classList.toggle('mobile-drawer-open');
+      } else {
+        viewRead.classList.toggle('sidebar-hidden');
+      }
+    }
+
+    function closeMobileDrawer() {
+      document.getElementById('view-read').classList.remove('mobile-drawer-open');
+    }
+
+    function toggleWeek(w) {
+      openWeeks[w] = !openWeeks[w];
+      renderSidebar();
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      document.getElementById('view-read').classList.toggle('hidden', tab !== 'read');
+      document.getElementById('view-summary').classList.toggle('hidden', tab !== 'summary');
+      closeMobileDrawer();
+      if (tab === 'summary') renderSummary();
+    }
+
+    function renderSidebar() {
+      const weeks = ['W1', 'W2', 'W3', 'W4'];
+      document.getElementById('sidebarList').innerHTML = weeks.map(w => {
+        const items = state.papers.filter(p => p.week === w);
+        if (!items.length) return '';
+        const doneCount = items.filter(p => p.status === 'synthesized').length;
+        const isOpen = !!openWeeks[w];
+        return `
+          <div class="week-group">
+            <button class="week-toggle" onclick="toggleWeek('${w}')">
+              <span>${isOpen ? '▾' : '▸'} ${WEEK_TITLES[w]}</span>
+              <span>${doneCount}/${items.length}</span>
+            </button>
+            <div class="week-items ${isOpen ? '' : 'collapsed'}">
+              ${items.map(p => {
+                const dotCls = p.status === 'synthesized' ? 'done' : (p.status === 'reading' ? 'reading' : '');
+                return `
+                  <div class="paper-nav-item ${p.id === selectedId ? 'active' : ''}" onclick="selectPaper('${p.id}')">
+                    <span class="dot ${dotCls}"></span>
+                    <span class="paper-title-clamp">${escapeHtml(p.title)}</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectPaper(id) {
+      selectedId = id;
+      const p = state.papers.find(x => x.id === id);
+      if (p) openWeeks[p.week] = true;
+      closeMobileDrawer();
+      renderSidebar();
+      renderEditor();
+      if (isMobileViewport()) window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function autoGrow(el) {
+      el.style.height = 'auto';
+      el.style.height = Math.max(76, el.scrollHeight) + 'px';
+    }
+
+    function renderEditor() {
+      const idx = state.papers.findIndex(x => x.id === selectedId);
+      const p = state.papers[idx];
+      const el = document.getElementById('readingEditor');
+      if (!p) { el.innerHTML = '<p style="color:var(--muted)">请从左侧选择一篇文献。</p>'; return; }
+
+      const isDone = p.status === 'synthesized';
+      const linksList = (p.links && p.links.length) ? p.links : [{ label: 'Google Scholar 搜全文 ↗', url: 'https://scholar.google.com/scholar?q=' + encodeURIComponent(p.title) }];
+      const linksHtml = linksList.map(l => `<a class="scholar-pill" href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(l.label)}</a>`).join(' ');
+      const prev = idx > 0 ? state.papers[idx - 1] : null;
+      const next = idx < state.papers.length - 1 ? state.papers[idx + 1] : null;
+
+      el.innerHTML = `
+        <div class="paper-kicker">
+          <span>${WEEK_TITLES[p.week] || p.week} · 第 ${idx + 1} / ${state.papers.length} 篇</span>
+          <button class="status-toggle ${isDone ? 'done' : ''}" onclick="toggleDone('${p.id}')">
+            ${isDone ? '✓ 已读完' : '○ 标记为已读'}
+          </button>
+        </div>
+
+        <h1 class="paper-title">${escapeHtml(p.title)}</h1>
+        <div class="paper-authors">${escapeHtml(p.authors)}</div>
+
+        <div class="why-callout">
+          <div><strong>为什么读这篇：</strong>${escapeHtml(p.whyRead)}</div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:4px;">${linksHtml}</div>
+        </div>
+
+        <div class="note-block">
+          <label class="note-label"><span>1. 核心内容</span><span class="note-sub">1–3 句结论或数据</span></label>
+          <textarea oninput="autoGrow(this); updateNote('${p.id}', 'findings', this.value)" placeholder="用自己的话记下它讲了什么……">${escapeHtml(p.findings || '')}</textarea>
+        </div>
+
+        <div class="note-block">
+          <label class="note-label"><span>2. 启发与关联</span><span class="note-sub">价值 · 交互 · 边界 · 华盛顿州</span></label>
+          <textarea oninput="autoGrow(this); updateNote('${p.id}', 'connections', this.value)" placeholder="它对我们的核心问题或 10–14 岁人群有什么启发……">${escapeHtml(p.connections || '')}</textarea>
+        </div>
+
+        <div class="note-block">
+          <label class="note-label"><span>3. 疑问、空白与摘录</span><span class="note-sub">没懂的地方 / Gap / 原文金句</span></label>
+          <textarea oninput="autoGrow(this); updateNote('${p.id}', 'scratchpad', this.value)" placeholder="记下问题、作者忽略的盲区或想引用的原话……">${escapeHtml(p.scratchpad || '')}</textarea>
+        </div>
+
+        <div class="pager">
+          <button class="pager-btn" ${prev ? `onclick="selectPaper('${prev.id}')"` : 'disabled'}>← 上一篇</button>
+          <button class="pager-btn" ${next ? `onclick="selectPaper('${next.id}')"` : 'disabled'}>下一篇 →</button>
+        </div>
+      `;
+
+      el.querySelectorAll('textarea').forEach(autoGrow);
+    }
+
+    function updateNote(id, field, val) {
+      const p = state.papers.find(x => x.id === id);
+      if (!p) return;
+      p[field] = val;
+      if (p.status === 'unread' && val.trim().length > 0) {
+        p.status = 'reading';
+        renderSidebar();
+      }
+      persist();
+    }
+
+    function toggleDone(id) {
+      const p = state.papers.find(x => x.id === id);
+      if (!p) return;
+      p.status = p.status === 'synthesized' ? 'reading' : 'synthesized';
+      renderSidebar();
+      renderEditor();
+      persist();
+    }
+
+    function renderSummary() {
+      const bt = document.getElementById('bigThoughts');
+      bt.value = state.bigThoughts || '';
+      autoGrow(bt);
+      const noted = state.papers.filter(p => p.findings || p.connections || p.scratchpad || p.status === 'synthesized');
+      const box = document.getElementById('summaryList');
+      if (!noted.length) {
+        box.innerHTML = '<div style="color:var(--muted)">暂无记录。在「读文献」页记下几句就会自动出现在这里。</div>';
+        return;
+      }
+      box.innerHTML = noted.map(p => `
+        <div class="summary-item" onclick="jumpTo('${p.id}')">
+          <div class="summary-title">[${p.week}] ${escapeHtml(p.title)}</div>
+          <div class="summary-text">${escapeHtml([p.findings, p.connections].filter(Boolean).join('\n') || '（已读，暂无文字摘要）')}</div>
+        </div>
+      `).join('');
+    }
+
+    function saveBigPicture() {
+      state.bigThoughts = document.getElementById('bigThoughts').value;
+      persist();
+    }
+
+    function jumpTo(id) {
+      switchTab('read');
+      selectPaper(id);
+    }
+
+    function openAddModal() { document.getElementById('addModal').classList.remove('hidden'); }
+    function closeAddModal() { document.getElementById('addModal').classList.add('hidden'); }
+
+    function addCustomPaper() {
+      const title = document.getElementById('newTitle').value.trim();
+      if (!title) return;
+      const w = document.getElementById('newWeek').value;
+      const item = {
+        id: 'c_' + Date.now(), week: w, title,
+        authors: document.getElementById('newAuthors').value.trim() || '自定义文献',
+        scholarQuery: title, whyRead: document.getElementById('newWhy').value.trim() || '个人补充阅读',
+        status: 'reading', findings: '', connections: '', scratchpad: ''
+      };
+      state.papers.push(item);
+      openWeeks[w] = true;
+      selectedId = item.id;
+      ['newTitle', 'newAuthors', 'newWhy'].forEach(i => document.getElementById(i).value = '');
+      closeAddModal();
+      renderSidebar();
+      renderEditor();
+      persist('已添加文献');
+    }
+
+    function exportMarkdown() {
+      let md = `# AI & Early Adolescence — 个人文献笔记\n\n导出时间：${new Date().toLocaleString()}\n\n`;
+      if (state.bigThoughts) md += `## 我的核心问题思考\n\n${state.bigThoughts}\n\n---\n\n`;
+      md += `## 文献笔记\n\n`;
+      state.papers.forEach((p, idx) => {
+        md += `### ${idx + 1}. [${p.week}] ${p.title}\n`;
+        md += `- **作者**：${p.authors} | **状态**：${p.status}\n`;
+        if (p.findings) md += `- **核心内容**：${p.findings}\n`;
+        if (p.connections) md += `- **启发与关联**：${p.connections}\n`;
+        if (p.scratchpad) md += `- **疑问与摘录**：${p.scratchpad}\n`;
+        md += `\n`;
+      });
+      download('research_notes_export.md', md, 'text/markdown');
+    }
+
+    function exportJSON() { download('research_workbench_backup.json', JSON.stringify(state, null, 2), 'application/json'); }
+
+    function importJSON(e) {
+      const f = e.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (parsed && Array.isArray(parsed.papers)) {
+            state = parsed; selectedId = state.papers[0]?.id || null;
+            persist('已恢复'); renderSidebar(); renderEditor(); renderSummary();
+          }
+        } catch { alert('JSON 文件格式无效'); }
+      };
+      r.readAsText(f);
+    }
+
+    function download(name, text, mime) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: mime + ';charset=utf-8' }));
+      a.download = name; a.click();
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    updateProgress();
+    renderSidebar();
+    renderEditor();
+  </script>
+</body>
+</html>
